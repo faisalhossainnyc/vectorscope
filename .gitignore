@@ -1,0 +1,53 @@
+# ── Claude / AI session files ──────────────────────────────────────────────
+.claude/
+CLAUDE_PROJECT_INSTRUCTIONS.md
+CLAUDE_INSTRUCTIONS.md
+
+# ── Internal working docs ───────────────────────────────────────────────────
+REFACTOR_PLAN.md
+REFACTOR_NOTES.md
+CODE_REVIEW_CHECKLIST.md
+REVIEW_CHECKLIST.md
+NOTES.md
+SCRATCH.md
+TODO.md
+PLAN.md
+ROADMAP_INTERNAL.md
+DESIGN_SYSTEM.md
+
+# ── Secrets and environment ─────────────────────────────────────────────────
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets/
+
+# ── OS junk ────────────────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ── Editor / IDE ────────────────────────────────────────────────────────────
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# ── Python ──────────────────────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+.venv/
+venv/
+env/
+
+# ── Logs and temp files ─────────────────────────────────────────────────────
+*.log
+*.tmp
+*.bak
+
+# ── Project-specific ────────────────────────────────────────────────────────
+data/

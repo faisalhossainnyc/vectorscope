@@ -1,0 +1,149 @@
+"""
+Threat Intelligence RAG — CLI Interface
+
+Usage:
+    python main.py ingest                          # Download and index ATT&CK + CVE data
+    python main.py search "query"                  # Search without LLM synthesis
+    python main.py search "query" --type technique # Filter by type (technique/group/software/cve/mitigation)
+    python main.py ask "query"                     # Full RAG with LLM answer
+    python main.py ask "query" --type cve          # Ask with type filter
+    python main.py fetch T1059                     # Fetch a single document by ID
+    python main.py stats                           # Show index statistics
+"""
+
+import sys
+import os
+
+# Add project root to path
+sys.path.insert(0, os.path.dirname(__file__))
+
+
+def cmd_ingest():
+    """Run all ingestion scripts and build the index."""
+    print("=" * 60)
+    print("STEP 1: Ingesting MITRE ATT&CK data")
+    print("=" * 60)
+    from scripts.ingest_attack import main as ingest_attack
+    ingest_attack()
+
+    print("\n" + "=" * 60)
+    print("STEP 2: Ingesting CVE data from NVD")
+    print("=" * 60)
+    from scripts.ingest_cve import main as ingest_cve
+    ingest_cve()
+
+    print("\n" + "=" * 60)
+    print("STEP 3: Building vector index")
+    print("=" * 60)
+    from src.embedder import rebuild_index
+    rebuild_index()
+
+    print("\n[+] Ingestion complete! You can now run queries.")
+
+
+def cmd_search(query: str, doc_type: str | None = None):
+    """Search mode — retrieval without LLM."""
+    from src.query_engine import search
+    print(search(query, doc_type=doc_type))
+
+
+def cmd_ask(query: str, doc_type: str | None = None):
+    """RAG mode — retrieval + LLM synthesis."""
+    from src.query_engine import query_with_llm
+
+    print(f"Querying: {query}\n")
+    result = query_with_llm(query, doc_type=doc_type)
+
+    print(result["answer"])
+    print("\n" + "-" * 40)
+    print("Sources:")
+    for src in result["sources"]:
+        print(f"  - [{src['type']}] {src['name']}: {src.get('url', 'N/A')}")
+
+
+def cmd_stats():
+    """Show index statistics."""
+    from src.embedder import get_collection
+
+    collection = get_collection()
+    count = collection.count()
+
+    # Get type breakdown
+    results = collection.get(include=["metadatas"])
+    type_counts = {}
+    for meta in results["metadatas"]:
+        doc_type = meta.get("type", "unknown")
+        type_counts[doc_type] = type_counts.get(doc_type, 0) + 1
+
+    print(f"Index: {count} total documents\n")
+    for dtype, dcount in sorted(type_counts.items()):
+        print(f"  {dtype:12s} {dcount:>6,}")
+
+
+def _parse_args(argv: list[str]) -> tuple[list[str], str | None]:
+    """Split positional args from an optional --type flag."""
+    doc_type = None
+    positional = []
+    i = 0
+    while i < len(argv):
+        if argv[i] == "--type" and i + 1 < len(argv):
+            doc_type = argv[i + 1]
+            i += 2
+        else:
+            positional.append(argv[i])
+            i += 1
+    return positional, doc_type
+
+
+def cmd_fetch(doc_id: str):
+    """Fetch and display a single document by exact ID."""
+    from src.query_engine import fetch_doc
+    doc = fetch_doc(doc_id)
+    if not doc:
+        print(f"[!] No document found with ID: {doc_id}")
+        sys.exit(1)
+    meta = doc["metadata"]
+    print(f"ID:   {doc['id']}")
+    print(f"Type: {meta.get('type', '?')}")
+    print(f"Name: {meta.get('name', '?')}")
+    if meta.get("url"):
+        print(f"URL:  {meta['url']}")
+    print()
+    print(doc["text"])
+
+
+def main():
+    if len(sys.argv) < 2:
+        print(__doc__)
+        sys.exit(1)
+
+    command = sys.argv[1].lower()
+    rest, doc_type = _parse_args(sys.argv[2:])
+
+    if command == "ingest":
+        cmd_ingest()
+    elif command == "search":
+        if not rest:
+            print("Usage: python main.py search \"your query here\"")
+            sys.exit(1)
+        cmd_search(" ".join(rest), doc_type=doc_type)
+    elif command == "ask":
+        if not rest:
+            print("Usage: python main.py ask \"your query here\"")
+            sys.exit(1)
+        cmd_ask(" ".join(rest), doc_type=doc_type)
+    elif command == "fetch":
+        if not rest:
+            print("Usage: python main.py fetch <ID>  (e.g. T1059, G0016, CVE-2021-44228)")
+            sys.exit(1)
+        cmd_fetch(rest[0])
+    elif command == "stats":
+        cmd_stats()
+    else:
+        print(f"Unknown command: {command}")
+        print(__doc__)
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()
