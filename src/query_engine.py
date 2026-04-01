@@ -14,9 +14,12 @@ LLM backends (checked in this order):
 To use Ollama: install from https://ollama.ai, then run: ollama pull llama3.2
 """
 
+import logging
 import os
 import re
 from src.embedder import get_collection
+
+log = logging.getLogger(__name__)
 
 
 # Number of documents to retrieve per query
@@ -213,7 +216,7 @@ def query_with_llm(query: str, top_k: int = TOP_K, doc_type: str | None = None) 
     prompt = build_prompt(query, context)
 
     backend = _detect_backend()
-    print(f"[*] Using LLM backend: {backend}")
+    log.info("Using LLM backend: %s", backend)
 
     if backend == "ollama":
         answer = _query_ollama(prompt)

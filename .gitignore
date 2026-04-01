@@ -4,6 +4,7 @@ CLAUDE_PROJECT_INSTRUCTIONS.md
 CLAUDE_INSTRUCTIONS.md
 
 # ── Internal working docs ───────────────────────────────────────────────────
+ARCHITECTURE.md
 REFACTOR_PLAN.md
 REFACTOR_NOTES.md
 CODE_REVIEW_CHECKLIST.md

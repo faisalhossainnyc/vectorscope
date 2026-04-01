@@ -6,11 +6,14 @@ Model: all-MiniLM-L6-v2 (fast, good quality, 384 dimensions)
 """
 
 import json
+import logging
 import os
 import time
 import chromadb
 from chromadb.utils import embedding_functions
 
+
+log = logging.getLogger(__name__)
 
 DATA_DIR = os.path.join(os.path.dirname(__file__), "..", "data")
 CHROMA_DIR = os.path.join(DATA_DIR, "chromadb")
@@ -32,13 +35,13 @@ def load_documents(filename: str) -> list[dict]:
     """Load documents from a JSON file in the data directory."""
     path = os.path.join(DATA_DIR, filename)
     if not os.path.exists(path):
-        print(f"[!] File not found: {path}")
+        log.warning("File not found: %s", path)
         return []
 
     with open(path, "r") as f:
         docs = json.load(f)
 
-    print(f"[+] Loaded {len(docs)} documents from {filename}")
+    log.info("Loaded %d documents from %s", len(docs), filename)
     return docs
 
 
@@ -60,6 +63,7 @@ def get_collection():
         metadata={"description": "Threat intelligence documents for RAG"}
     )
 
+    log.debug("Opened collection '%s' (%d documents)", COLLECTION_NAME, _collection.count())
     return _collection
 
 
@@ -70,10 +74,10 @@ def index_documents(documents: list[dict], collection):
     new_docs = [d for d in documents if d["id"] not in existing_ids]
 
     if not new_docs:
-        print("[*] All documents already indexed.")
+        log.info("All documents already indexed — nothing to add.")
         return
 
-    print(f"[*] Indexing {len(new_docs)} new documents...")
+    log.info("Indexing %d new documents...", len(new_docs))
 
     for i in range(0, len(new_docs), BATCH_SIZE):
         batch = new_docs[i:i + BATCH_SIZE]
@@ -101,14 +105,14 @@ def index_documents(documents: list[dict], collection):
             metadatas.append(meta)
 
         collection.add(ids=ids, documents=texts, metadatas=metadatas)
-        print(f"  [{i + len(batch)}/{len(new_docs)}] indexed")
+        log.debug("Indexed %d/%d documents", i + len(batch), len(new_docs))
 
     # Stamp the last-updated time on the collection metadata
     collection.modify(metadata={
         "description": "Threat intelligence documents for RAG",
         "last_updated": int(time.time()),
     })
-    print(f"[+] Done — collection now has {collection.count()} documents")
+    log.info("Done — collection now has %d documents", collection.count())
 
 
 def get_last_updated(collection) -> int | None:
@@ -137,4 +141,5 @@ def rebuild_index():
 
 
 if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO)
     rebuild_index()

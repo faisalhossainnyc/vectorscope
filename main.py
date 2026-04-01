@@ -11,11 +11,20 @@ Usage:
     python main.py stats                           # Show index statistics
 """
 
+import logging
 import sys
 import os
 
 # Add project root to path
 sys.path.insert(0, os.path.dirname(__file__))
+
+# Configure logging for the CLI: INFO level, clean format with timestamp.
+# Library code (src/) uses logging.getLogger(__name__) and will inherit this.
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s  %(levelname)-8s  %(name)s  %(message)s",
+    datefmt="%H:%M:%S",
+)
 
 
 def cmd_ingest():
