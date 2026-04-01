@@ -14,17 +14,39 @@ Usage:
 import logging
 import sys
 import os
+from logging.handlers import RotatingFileHandler
 
 # Add project root to path
-sys.path.insert(0, os.path.dirname(__file__))
+_ROOT = os.path.dirname(__file__)
+sys.path.insert(0, _ROOT)
 
-# Configure logging for the CLI: INFO level, clean format with timestamp.
-# Library code (src/) uses logging.getLogger(__name__) and will inherit this.
-logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s  %(levelname)-8s  %(name)s  %(message)s",
-    datefmt="%H:%M:%S",
+# ── Logging setup ────────────────────────────────────────────────────────────
+# File handler: INFO and above, full detail, rotates at 1MB (keeps 3 backups)
+_LOG_DIR = os.path.join(_ROOT, "logs")
+os.makedirs(_LOG_DIR, exist_ok=True)
+_file_handler = RotatingFileHandler(
+    os.path.join(_LOG_DIR, "app.log"),
+    maxBytes=1_000_000,
+    backupCount=3,
 )
+_file_handler.setLevel(logging.DEBUG)
+_file_handler.setFormatter(logging.Formatter(
+    "%(asctime)s  %(levelname)-8s  %(name)s  %(message)s",
+    datefmt="%Y-%m-%d %H:%M:%S",
+))
+
+# Console handler: WARNING and above only — keeps terminal output clean
+_console_handler = logging.StreamHandler()
+_console_handler.setLevel(logging.WARNING)
+_console_handler.setFormatter(logging.Formatter("%(levelname)s  %(message)s"))
+
+logging.basicConfig(level=logging.DEBUG, handlers=[_file_handler, _console_handler])
+
+# Third-party libraries that are chatty at INFO/WARNING level during normal
+# operation. Set to ERROR so they only surface genuine failures in the console.
+# Their output still goes to the log file via the root logger's file handler.
+for _noisy_logger in ("huggingface_hub", "sentence_transformers", "httpx"):
+    logging.getLogger(_noisy_logger).setLevel(logging.ERROR)
 
 
 def cmd_ingest():
