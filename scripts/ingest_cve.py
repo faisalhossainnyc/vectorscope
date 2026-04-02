@@ -12,10 +12,13 @@ With an API key (free), you get higher limits.
 """
 
 import json
+import logging
 import os
 import time
 import requests
-from datetime import datetime, timedelta
+from datetime import datetime, timezone, timedelta
+
+log = logging.getLogger(__name__)
 
 
 DATA_DIR = os.path.join(os.path.dirname(__file__), "..", "data")
@@ -26,18 +29,34 @@ NVD_API_BASE = "https://services.nvd.nist.gov/rest/json/cves/2.0"
 # How many CVEs to fetch (NVD returns max 2000 per request)
 RESULTS_PER_PAGE = 2000
 MAX_PAGES = 5  # 10,000 CVEs max — adjust as needed
-# Only fetch CVEs modified in the last N days (keeps dataset manageable)
-LOOKBACK_DAYS = 365
+
+# ⚠️  KNOWN ISSUE: NVD rejects date ranges greater than ~120 days with a 404.
+# Set to 90 as a safe working value until the Phase 2 incremental updater is
+# built. Do not raise above 120 or the ingest will 404.
+LOOKBACK_DAYS = 90
 
 
 def fetch_cves(api_key: str | None = None) -> list[dict]:
-    """Fetch CVEs from NVD API with pagination."""
+    """
+    Fetch CVEs from NVD API with pagination.
+
+    Uses lastModStartDate/lastModEndDate to limit to recently modified CVEs.
+    Paginates using startIndex until all results are fetched or MAX_PAGES hit.
+
+    Args:
+        api_key: Optional NVD API key. Without it, NVD enforces a 6s delay
+                 between requests. With one (free at nvd.nist.gov/developers),
+                 the delay drops to 1s and rate limits are much higher.
+
+    Returns:
+        List of raw NVD vulnerability dicts (unparsed).
+    """
 
     headers = {}
     if api_key:
         headers["apiKey"] = api_key
 
-    end_date = datetime.utcnow()
+    end_date = datetime.now(timezone.utc)
     start_date = end_date - timedelta(days=LOOKBACK_DAYS)
 
     params = {
@@ -51,24 +70,24 @@ def fetch_cves(api_key: str | None = None) -> list[dict]:
 
     for page in range(MAX_PAGES):
         params["startIndex"] = page * RESULTS_PER_PAGE
-        print(f"[*] Fetching CVEs (page {page + 1}, offset {params['startIndex']})...")
+        log.info("Fetching CVEs (page %d, offset %d)...", page + 1, params["startIndex"])
 
         try:
             resp = requests.get(NVD_API_BASE, params=params, headers=headers, timeout=60)
             resp.raise_for_status()
             data = resp.json()
         except requests.RequestException as e:
-            print(f"[!] API error: {e}")
+            log.error("NVD API error: %s", e)
             break
 
         vulnerabilities = data.get("vulnerabilities", [])
         if not vulnerabilities:
-            print("[*] No more results.")
+            log.info("No more results.")
             break
 
         all_cves.extend(vulnerabilities)
         total_results = data.get("totalResults", 0)
-        print(f"[+] Got {len(vulnerabilities)} CVEs (total available: {total_results})")
+        log.info("Got %d CVEs (total available: %d)", len(vulnerabilities), total_results)
 
         if params["startIndex"] + RESULTS_PER_PAGE >= total_results:
             break
@@ -118,7 +137,9 @@ def parse_cve(vuln: dict) -> dict | None:
             if cwe_val and cwe_val != "NVD-CWE-noinfo":
                 cwes.append(cwe_val)
 
-    # Get affected products (CPE matches)
+    # Get affected products from CPE (Common Platform Enumeration) strings.
+    # CPE format: cpe:2.3:<type>:<vendor>:<product>:<version>:...
+    # We extract vendor (parts[3]) and product (parts[4]) for the document text.
     affected = []
     for config in cve.get("configurations", []):
         for node in config.get("nodes", []):
@@ -160,14 +181,23 @@ def parse_cve(vuln: dict) -> dict | None:
     }
 
 
-def main():
+def main() -> bool:
+    """Fetch CVEs from NVD and write documents to data/cve_documents.json.
+
+    Returns True on success, False if no CVEs were fetched (network error or
+    empty response). Callers should check the return value and warn the user.
+    """
     api_key = os.environ.get("NVD_API_KEY")
     if api_key:
-        print("[*] Using NVD API key")
+        log.info("Using NVD API key")
     else:
-        print("[*] No API key — using public rate limits (slower)")
+        log.info("No API key — using public rate limits (slower)")
 
     raw_cves = fetch_cves(api_key)
+
+    if not raw_cves:
+        log.warning("No CVEs fetched — NVD may be unreachable or returned empty results.")
+        return False
 
     documents = []
     for vuln in raw_cves:
@@ -179,8 +209,8 @@ def main():
     with open(OUTPUT_PATH, "w") as f:
         json.dump(documents, f, indent=2)
 
-    print(f"\n[+] Parsed {len(documents)} CVE documents")
-    print(f"[+] Saved to {OUTPUT_PATH}")
+    log.info("Parsed %d CVE documents — saved to %s", len(documents), OUTPUT_PATH)
+    return True
 
 
 if __name__ == "__main__":

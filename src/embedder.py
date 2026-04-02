@@ -19,8 +19,11 @@ DATA_DIR = os.path.join(os.path.dirname(__file__), "..", "data")
 CHROMA_DIR = os.path.join(DATA_DIR, "chromadb")
 COLLECTION_NAME = "threat_intel"
 
-# Lightweight model — runs locally, no GPU needed
-EMBEDDING_MODEL = "all-MiniLM-L6-v2"
+# Retrieval-specialized model trained on asymmetric query→document tasks.
+# Replaces all-MiniLM-L6-v2 (symmetric STS model, wrong for RAG retrieval).
+# Same 384 dims and SentenceTransformers API — drop-in replacement.
+# BEIR NDCG@10: bge-small ~51.7 vs all-MiniLM ~41.9 (+23% relative).
+EMBEDDING_MODEL = "BAAI/bge-small-en-v1.5"
 
 # ChromaDB has a max batch size for adds
 BATCH_SIZE = 100
@@ -85,7 +88,11 @@ def index_documents(documents: list[dict], collection):
         ids = [doc["id"] for doc in batch]
         texts = [doc["text"] for doc in batch]
 
-        # Flatten metadata for ChromaDB (no nested lists/dicts)
+        # ChromaDB metadata values must be scalar (str, int, float, bool) —
+        # it does not accept nested dicts or lists. We flatten lists to
+        # comma-separated strings so fields like `tactics` and `platforms`
+        # survive the round-trip. Nested dicts are dropped entirely (none
+        # exist in our schema, but the guard is here for safety).
         metadatas = []
         for doc in batch:
             meta = {
@@ -94,13 +101,13 @@ def index_documents(documents: list[dict], collection):
                 "source": doc.get("metadata", {}).get("source", ""),
             }
 
-            # Add source-specific fields (flatten lists to comma-separated strings)
             raw_meta = doc.get("metadata", {})
             for key, val in raw_meta.items():
                 if isinstance(val, list):
                     meta[key] = ", ".join(str(v) for v in val)
                 elif isinstance(val, (str, int, float, bool)):
                     meta[key] = val
+                # dicts and None are silently dropped — ChromaDB rejects them
 
             metadatas.append(meta)
 
@@ -123,16 +130,14 @@ def get_last_updated(collection) -> int | None:
         return None
 
 
-def rebuild_index():
-    """Full rebuild: load all data files and index everything."""
+def update_index():
+    """Incremental update: add any new documents not already in the index."""
     global _collection
-    # Clear the cache so a fresh client/collection is created after the rebuild
     _collection = None
 
     collection = get_collection()
 
-    # Load all available data sources
-    for filename in ["attack_documents.json", "cve_documents.json"]:
+    for filename in ["attack_documents.json", "cve_documents.json", "kev_documents.json"]:
         docs = load_documents(filename)
         if docs:
             index_documents(docs, collection)
@@ -140,6 +145,25 @@ def rebuild_index():
     return collection
 
 
+def rebuild_index():
+    """Full rebuild: drop the existing collection and re-index everything from scratch.
+
+    Use this when documents have been updated or removed, not just added.
+    For adding new documents only, use update_index() instead.
+    """
+    global _collection
+    _collection = None
+
+    client = chromadb.PersistentClient(path=CHROMA_DIR)
+    try:
+        client.delete_collection(COLLECTION_NAME)
+        log.info("Dropped existing collection '%s'", COLLECTION_NAME)
+    except Exception:
+        log.debug("Collection '%s' did not exist — nothing to drop", COLLECTION_NAME)
+
+    return update_index()
+
+
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO)
-    rebuild_index()
+    update_index()

@@ -44,3 +44,14 @@ class TestParseArgs:
         positional, doc_type = _parse_args(["query", "--type"])
         assert "query" in positional
         assert doc_type is None
+
+    def test_invalid_type_exits(self):
+        """An unrecognised --type value must exit with code 1."""
+        with pytest.raises(SystemExit) as exc_info:
+            _parse_args(["query", "--type", "notavalidtype"])
+        assert exc_info.value.code == 1
+
+    def test_kev_is_valid_type(self):
+        """kev must be accepted as a valid --type value."""
+        _, doc_type = _parse_args(["query", "--type", "kev"])
+        assert doc_type == "kev"

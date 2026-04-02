@@ -96,6 +96,18 @@ class TestFetchByIds:
         results = _fetch_by_ids(collection, ["T1059"])
         assert results == []
 
+    def test_db_error_emits_warning(self):
+        """A DB failure must emit a warning — silent failures are not acceptable."""
+        collection = MagicMock()
+        collection.get.side_effect = Exception("connection lost")
+        with patch("src.query_engine.log") as mock_log:
+            _fetch_by_ids(collection, ["T1059"])
+        mock_log.warning.assert_called_once()
+        # The warning should include the IDs and the error message
+        call_args = mock_log.warning.call_args
+        assert "T1059" in str(call_args)
+        assert "connection lost" in str(call_args)
+
 
 # ── format_context ───────────────────────────────────────────────────────────
 
@@ -130,6 +142,25 @@ class TestBuildPrompt:
     def test_instructs_citation(self):
         prompt = build_prompt("query", "context")
         assert "[Source" in prompt
+
+    def test_no_source_n_placeholder(self):
+        """The prompt must explicitly prohibit '[Source N]' as a placeholder.
+
+        The old bug was that the template contained '[Source N]' as a literal
+        fill-in. The fix replaced it with a numbered instruction that actively
+        tells the model NOT to write '[Source N]' as a placeholder. We verify
+        that the prohibition is present rather than checking the string is
+        absent (since the prohibition text necessarily contains the string).
+        """
+        prompt = build_prompt("query", "context")
+        # The prompt must tell the model not to use [Source N] as a placeholder
+        assert "NOT" in prompt or "not" in prompt
+        assert "placeholder" in prompt
+
+    def test_anti_hallucination_fallback_present(self):
+        """Prompt must instruct the model not to answer from general knowledge."""
+        prompt = build_prompt("query", "context")
+        assert "general knowledge" in prompt
 
 
 # ── _detect_backend ──────────────────────────────────────────────────────────
@@ -183,6 +214,7 @@ class TestRetrieve:
         distances = distances or [0.1]
 
         collection = MagicMock()
+        collection.count.return_value = 1000  # needed for semantic_k cap in retrieve()
         collection.query.return_value = {
             "ids": [ids],
             "documents": [documents],
