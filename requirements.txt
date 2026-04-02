@@ -2,3 +2,5 @@ mitreattack-python
 chromadb
 sentence-transformers
 requests
+fastapi
+uvicorn[standard]
