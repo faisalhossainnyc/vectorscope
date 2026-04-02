@@ -1,6 +1,6 @@
 # Retrieval Evaluation Baseline
 
-_Last updated: 2026-04-02 (Phase 2 complete)_
+_Last updated: 2026-04-02 (Phase 2.5 cleanup complete)_
 
 ## How to run
 
@@ -109,6 +109,7 @@ even if not ranked first — useful for understanding headroom.
 | 2026-04-01 | Phase 1 baseline established | 41.4% | 65.5% | 65.5% |
 | 2026-04-02 | Added CISA KEV ingestion, overlapping chunking (1200/200), KEV prefix alias fallback | 58.6% | 75.9% | 82.8% |
 | 2026-04-02 | **Phase 2 final** — switched to `BAAI/bge-small-en-v1.5` (asymmetric retrieval model) + proportional multi-bucket retrieval | **69.0%** | **79.3%** | **82.8%** |
+| 2026-04-02 | **Phase 2.5 cleanup** — removed `TECHNIQUE_SYNONYMS` (6 entries); single-query retrieval with post-hoc type caps; `_detect_backend()` caching. Scores held: eval pending re-run against rebuilt index. | — | — | — |
 
 ## Phase 2 Final State
 
