@@ -81,20 +81,62 @@ If Ollama isn't running and no API keys are set, `search` still works — only `
 - [MITRE ATT&CK](https://attack.mitre.org/) — techniques, threat actor groups, software/tools, and mitigations (via STIX 2.1 data)
 - [NVD](https://nvd.nist.gov/) — CVE vulnerability descriptions with CVSS scores, severity ratings, and CWE mappings
 
+## Evaluating Retrieval Quality
+
+The project includes a retrieval evaluation harness — a fixed set of 29 queries with known expected document IDs, scored with recall@k.
+
+```bash
+# Run the full eval (recall@1, @3, @5 with per-query breakdown)
+make eval
+
+# Or directly with custom k values
+.venv/bin/python scripts/eval.py --k 1 3 5 10
+```
+
+Results are saved to `docs/eval_results_<timestamp>.json`. See `docs/eval_baseline.md` for the Phase 1 baseline scores and known weak areas.
+
 ## Project Structure
 
 ```
-├── main.py                  # CLI entry point
+├── main.py                      # CLI entry point
 ├── requirements.txt
+├── Makefile                     # setup / ingest / test / eval / lint targets
 ├── scripts/
-│   ├── ingest_attack.py     # Downloads + parses MITRE ATT&CK STIX data
-│   └── ingest_cve.py        # Fetches CVEs from NVD API
+│   ├── ingest_attack.py         # Downloads + parses MITRE ATT&CK STIX data
+│   ├── ingest_cve.py            # Fetches CVEs from NVD API
+│   ├── eval.py                  # Retrieval eval harness (recall@k scoring)
+│   └── eval_dataset.py          # Fixed 29-query evaluation dataset
 ├── src/
-│   ├── embedder.py          # ChromaDB indexing pipeline (cached per process)
-│   └── query_engine.py      # Hybrid retrieval + LLM synthesis
-└── data/                    # Downloaded data + vector index (gitignored)
+│   ├── embedder.py              # ChromaDB indexing pipeline (cached per process)
+│   └── query_engine.py          # Hybrid retrieval + LLM synthesis
+├── docs/
+│   ├── eval_baseline.md         # Phase 1 baseline scores + weak area analysis
+│   └── eval_results_*.json      # Timestamped eval run outputs
+└── data/                        # Downloaded data + vector index (gitignored)
 ```
 
 ## Tech Stack
 
 Python, ChromaDB, sentence-transformers (`all-MiniLM-L6-v2`), Ollama / Gemini / Claude / OpenAI
+
+## Troubleshooting
+
+**`make eval` exits with code 1**
+Expected when recall@1 < 50% — it's a CI signal, not a crash. The scores still print correctly.
+
+**NVD API 404 error during ingest**
+NVD rejects date ranges over ~120 days in a single request. The full fix is the incremental CVE updater planned for Phase 2. For now, your existing CVE data in the index is still queryable.
+
+**`BertModel LOAD REPORT — UNEXPECTED key`**
+Harmless warning from a minor version mismatch in sentence-transformers. Has no effect on embedding quality.
+
+**Ollama not available**
+`search` and `fetch` work without any LLM. Only `ask` needs a backend. Run `ollama pull llama3.2` or export one of the API key env vars listed in the LLM Backends section.
+
+## Roadmap
+
+Currently in **Phase 2 — Data Quality, New Sources & Interactive CLI**. Phase 1 (retrieval evaluation) is complete — baseline: recall@1 41.4%, recall@3/5 65.5%.
+
+Upcoming: interactive chat REPL, chunking for long ATT&CK docs, CISA KEV ingestion, incremental CVE updates, FastAPI layer, React + TypeScript frontend, and portfolio polish.
+
+See [ROADMAP.md](ROADMAP.md) for the full plan.

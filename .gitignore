@@ -5,6 +5,8 @@ CLAUDE_INSTRUCTIONS.md
 
 # ── Internal working docs ───────────────────────────────────────────────────
 ARCHITECTURE.md
+CODE_REVIEW.md
+CODE_REVIEW_SESSION*.md
 REFACTOR_PLAN.md
 REFACTOR_NOTES.md
 CODE_REVIEW_CHECKLIST.md
@@ -53,3 +55,4 @@ env/
 # ── Project-specific ────────────────────────────────────────────────────────
 data/
 logs/
+docs/eval_results_*.json
