@@ -281,13 +281,14 @@ def _semantic_search(
     return docs
 
 
-# How many results to fetch from each type bucket when doing proportional
-# retrieval (no explicit type filter). Buckets not listed here are omitted
-# from proportional search (they'll still appear via exact-ID pinning).
-# Rationale: CVE/KEV have ~11,500 docs vs ~2,200 ATT&CK — without per-bucket
-# caps, CVE results flood out techniques, groups, and mitigations on
-# semantic queries.
-_PROPORTIONAL_BUCKETS: dict[str, int] = {
+# Per-type caps applied during proportional retrieval (no explicit type filter).
+# Rationale: CVE/KEV have ~11,500 docs vs ~2,200 ATT&CK — without caps, CVE
+# results flood out techniques, groups, and mitigations on semantic queries.
+# Applied post-hoc after a single semantic query so we only embed once per
+# unfiltered request (was 6 separate collection.query() calls).
+# NEW TYPES: add an entry here when a new document type is introduced, or it
+# will appear uncapped and may crowd out ATT&CK results on open queries.
+_PROPORTIONAL_CAPS: dict[str, int] = {
     "technique":  3,
     "group":      2,
     "software":   1,
@@ -307,10 +308,10 @@ def retrieve(query: str, top_k: int = TOP_K, doc_type: str | None = None) -> lis
     2. A semantic vector search fills the remaining slots.
        - With an explicit doc_type: single filtered query against that type.
        - With an inferred type (from _infer_doc_type): single filtered query.
-       - With no type signal: proportional multi-bucket search — each type
-         bucket is queried separately with a per-bucket cap so the large
-         CVE corpus (11k+ docs) can't crowd out techniques (1.2k) or
-         mitigations (44). Results are merged and re-ranked by distance.
+       - With no type signal: single unfiltered semantic query with post-hoc
+         per-type caps (_PROPORTIONAL_CAPS) so the large CVE corpus (11k+
+         docs) can't crowd out techniques (1.2k) or mitigations (44).
+         One embedding call instead of one per bucket (~200-500ms saving).
     3. Duplicates and redundant chunks are removed.
 
     Args:
@@ -351,22 +352,29 @@ def retrieve(query: str, top_k: int = TOP_K, doc_type: str | None = None) -> lis
             pinned_ids=pinned_ids,
         )
     else:
-        # Proportional multi-bucket query — prevents the large CVE corpus from
-        # crowding out techniques, groups, and mitigations on open queries.
-        all_semantic: list[dict] = []
-        seen_ids: set[str] = set(pinned_ids)
-        for bucket_type, bucket_k in _PROPORTIONAL_BUCKETS.items():
-            bucket_docs = _semantic_search(
-                collection, query, bucket_k,
-                where_filter={"type": bucket_type},
-                pinned_ids=seen_ids,
-            )
-            for d in bucket_docs:
-                seen_ids.add(d["id"])
-            all_semantic.extend(bucket_docs)
-        # Re-rank merged results by distance (ascending = more similar first)
-        all_semantic.sort(key=lambda d: d["distance"])
-        semantic_docs = all_semantic
+        # Single unfiltered query + post-hoc type caps — embeds the query once
+        # instead of once per bucket (~200-500ms saving per unfiltered request).
+        # fetch_k is generous so all types have a fair chance to appear before
+        # the caps are applied.
+        raw_docs = _semantic_search(
+            collection, query, fetch_k,
+            where_filter=None,
+            pinned_ids=pinned_ids,
+        )
+        # Apply per-type caps: keep up to _PROPORTIONAL_CAPS[type] results per
+        # type (types not in the cap dict are kept without limit). Results are
+        # already sorted by distance (ascending) from _semantic_search, so the
+        # best-scoring docs for each type are retained.
+        type_counts: dict[str, int] = {}
+        semantic_docs = []
+        for doc in raw_docs:
+            dtype = doc["metadata"].get("type", "")
+            cap = _PROPORTIONAL_CAPS.get(dtype)
+            if cap is not None:
+                if type_counts.get(dtype, 0) >= cap:
+                    continue
+                type_counts[dtype] = type_counts.get(dtype, 0) + 1
+            semantic_docs.append(doc)
 
     # ── Step 3: merge — exact pins first, then semantic fill ─────────────────
     combined = exact_docs + semantic_docs
@@ -416,27 +424,51 @@ Question: {query}
 Answer:"""
 
 
+# Module-level cache for the detected LLM backend. Set on first call to
+# _detect_backend() and reused for the lifetime of the process — avoids an
+# HTTP ping to Ollama on every /ask. Same pattern as _collection caching in
+# embedder.py.
+_backend_cache: str | None = None
+
+
 def _detect_backend() -> str:
-    """Detect which LLM backend to use based on available env vars."""
+    """Detect which LLM backend to use based on available env vars.
+
+    Result is cached per process — call _reset_backend_cache() in tests
+    that need to exercise different backends.
+    """
+    global _backend_cache
+    if _backend_cache is not None:
+        return _backend_cache
+
     # Ollama is the default — check if it's running
     try:
         import requests
         resp = requests.get("http://localhost:11434/api/tags", timeout=2)
         if resp.status_code == 200:
-            return "ollama"
+            _backend_cache = "ollama"
+            return _backend_cache
     except Exception:
         pass
 
     if os.environ.get("GEMINI_API_KEY"):
-        return "gemini"
-    if os.environ.get("ANTHROPIC_API_KEY"):
-        return "claude"
-    if os.environ.get("OPENAI_API_KEY"):
-        return "openai"
+        _backend_cache = "gemini"
+    elif os.environ.get("ANTHROPIC_API_KEY"):
+        _backend_cache = "claude"
+    elif os.environ.get("OPENAI_API_KEY"):
+        _backend_cache = "openai"
+    else:
+        # Ollama not running but no API keys either — still default to ollama
+        # so the error message tells them how to set it up
+        _backend_cache = "ollama"
 
-    # Ollama not running but no API keys either — still default to ollama
-    # so the error message tells them how to set it up
-    return "ollama"
+    return _backend_cache
+
+
+def _reset_backend_cache() -> None:
+    """Clear the cached backend detection result. For use in tests only."""
+    global _backend_cache
+    _backend_cache = None
 
 
 def query_with_llm(query: str, top_k: int = TOP_K, doc_type: str | None = None) -> dict:

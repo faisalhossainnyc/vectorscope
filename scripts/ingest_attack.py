@@ -32,23 +32,6 @@ OUTPUT_PATH = os.path.join(DATA_DIR, "attack_documents.json")
 CHUNK_SIZE = 1200   # characters per chunk
 CHUNK_OVERLAP = 200  # overlap between consecutive chunks
 
-# Synonym lines for techniques where the asymmetric model (bge-small-en-v1.5)
-# still can't bridge the vocabulary gap between colloquial queries and formal
-# ATT&CK language. Each entry was validated by removing it, rebuilding, and
-# confirming a recall regression on the eval dataset.
-#
-# Entries removed after Phase 2.5 testing (model handles them natively):
-#   T1048.003, T1550.002, T1059, G0016, G0032
-TECHNIQUE_SYNONYMS: dict[str, str] = {
-    "T1003":     "Also known as: password dumping, credential harvesting, stealing passwords, extracting credentials without antivirus detection. OS Credential Dumping covers tools like Mimikatz, ProcDump, and secretsdump.",
-    "T1021":     "Also known as: moving between computers on a network, lateral movement between hosts, how attackers move between machines, remote access to internal systems via SSH, RDP, SMB, VNC.",
-    "T1134":     "Also known as: access token manipulation, token impersonation, stealing Windows tokens, token theft for privilege escalation.",
-    "T1218":     "Also known as: living off the land (LOTL), abusing built-in Windows tools, LOLBins, using trusted Windows binaries to proxy malicious execution.",
-    "T1547":     "Also known as: backdoor that survives reboots, malware persistence after restart, autorun at boot, survives system restart, boot persistence, logon autostart.",
-    "T1053.005": "Also known as: Windows scheduled tasks, schtasks abuse, Task Scheduler persistence, scheduled job on Windows.",
-}
-
-
 
 def chunk_text(text: str, chunk_size: int = CHUNK_SIZE, overlap: int = CHUNK_OVERLAP) -> list[str]:
     """Split *text* into overlapping windows of *chunk_size* characters.
@@ -139,9 +122,6 @@ def extract_techniques(attack_data: MitreAttackData) -> list[dict]:
             f"Platforms: {', '.join(platforms)}\n\n"
         )
         full_text = header + description
-        synonym = TECHNIQUE_SYNONYMS.get(tech_id)
-        if synonym:
-            full_text += f"\n\n{synonym}"
 
         chunks = chunk_text(full_text)
         url = f"https://attack.mitre.org/techniques/{tech_id.replace('.', '/')}/"

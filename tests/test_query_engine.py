@@ -17,6 +17,7 @@ from src.query_engine import (
     format_context,
     build_prompt,
     _detect_backend,
+    _reset_backend_cache,
     retrieve,
 )
 
@@ -166,6 +167,11 @@ class TestBuildPrompt:
 # ── _detect_backend ──────────────────────────────────────────────────────────
 
 class TestDetectBackend:
+    def setup_method(self):
+        # Clear the module-level cache before each test so that whichever
+        # test runs first doesn't poison the result for all subsequent tests.
+        _reset_backend_cache()
+
     def test_prefers_ollama_when_running(self):
         with patch("requests.get") as mock_get:
             mock_get.return_value = MagicMock(status_code=200)

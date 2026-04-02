@@ -61,7 +61,7 @@ python main.py fetch CVE-2021-44228
 python main.py stats
 ```
 
-**Type filter values:** `technique`, `group`, `software`, `cve`, `mitigation`
+**Type filter values:** `technique`, `group`, `software`, `cve`, `mitigation`, `kev`
 
 ## LLM Backends
 
@@ -80,6 +80,7 @@ If Ollama isn't running and no API keys are set, `search` still works — only `
 
 - [MITRE ATT&CK](https://attack.mitre.org/) — techniques, threat actor groups, software/tools, and mitigations (via STIX 2.1 data)
 - [NVD](https://nvd.nist.gov/) — CVE vulnerability descriptions with CVSS scores, severity ratings, and CWE mappings
+- [CISA KEV](https://www.cisa.gov/known-exploited-vulnerabilities-catalog) — Known Exploited Vulnerabilities catalog (~1,500 entries, high-signal subset of CVEs actively exploited in the wild)
 
 ## Evaluating Retrieval Quality
 
@@ -93,7 +94,9 @@ make eval
 .venv/bin/python scripts/eval.py --k 1 3 5 10
 ```
 
-Results are saved to `docs/eval_results_<timestamp>.json`. See `docs/eval_baseline.md` for the Phase 1 baseline scores and known weak areas.
+Results are saved to `docs/eval_results_<timestamp>.json`. See `docs/eval_baseline.md` for baseline scores and known weak areas.
+
+Current scores (Phase 2 final): recall@1 **69.0%**, recall@3 **79.3%**, recall@5 **82.8%**.
 
 ## Project Structure
 
@@ -104,6 +107,7 @@ Results are saved to `docs/eval_results_<timestamp>.json`. See `docs/eval_baseli
 ├── scripts/
 │   ├── ingest_attack.py         # Downloads + parses MITRE ATT&CK STIX data
 │   ├── ingest_cve.py            # Fetches CVEs from NVD API
+│   ├── ingest_kev.py            # Fetches CISA Known Exploited Vulnerabilities catalog
 │   ├── eval.py                  # Retrieval eval harness (recall@k scoring)
 │   └── eval_dataset.py          # Fixed 29-query evaluation dataset
 ├── src/
@@ -135,8 +139,10 @@ Harmless warning from a minor version mismatch in sentence-transformers. Has no 
 
 ## Roadmap
 
-Currently in **Phase 2 — Data Quality, New Sources & Interactive CLI**. Phase 1 (retrieval evaluation) is complete — baseline: recall@1 41.4%, recall@3/5 65.5%.
+Phases 0–2 are complete. The pipeline now achieves recall@1 **69.0%** with hybrid retrieval, overlapping chunking, asymmetric embeddings (`bge-small-en-v1.5`), and three data sources.
 
-Upcoming: interactive chat REPL, chunking for long ATT&CK docs, CISA KEV ingestion, incremental CVE updates, FastAPI layer, React + TypeScript frontend, and portfolio polish.
+Currently in **Phase 3 — Python API Layer (FastAPI)**, building the HTTP endpoints that the frontend will call.
 
-See [ROADMAP.md](ROADMAP.md) for the full plan.
+Upcoming: FastAPI layer, React + TypeScript frontend, and portfolio polish.
+
+See [ROADMAP.md](ROADMAP.md) for the full plan with exit conditions.
