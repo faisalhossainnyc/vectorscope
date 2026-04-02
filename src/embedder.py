@@ -2,7 +2,7 @@
 Embedding pipeline: loads ingested documents and indexes them into ChromaDB.
 
 Uses sentence-transformers for local embeddings (no API key needed).
-Model: all-MiniLM-L6-v2 (fast, good quality, 384 dimensions)
+Model: BAAI/bge-small-en-v1.5 (asymmetric retrieval, 384 dimensions)
 """
 
 import json

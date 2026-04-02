@@ -117,7 +117,7 @@ Results are saved to `docs/eval_results_<timestamp>.json`. See `docs/eval_baseli
 
 ## Tech Stack
 
-Python, ChromaDB, sentence-transformers (`all-MiniLM-L6-v2`), Ollama / Gemini / Claude / OpenAI
+Python, ChromaDB, sentence-transformers (`BAAI/bge-small-en-v1.5`), Ollama / Gemini / Claude / OpenAI
 
 ## Troubleshooting
 

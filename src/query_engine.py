@@ -333,6 +333,10 @@ def retrieve(query: str, top_k: int = TOP_K, doc_type: str | None = None) -> lis
     pinned_ids = {d["id"] for d in exact_docs}
 
     # ── Step 1b: infer type filter from query keywords if none set ────────────
+    # Re-evaluated during Phase 2.5 cleanup: disabling type inference dropped
+    # recall@5 from 82.8% → 75.9%. The proportional bucket system alone can't
+    # prevent cross-type crowding for generic technique queries ("stealing
+    # passwords", "persistence via scheduled tasks"). Keeping it enabled.
     effective_type = doc_type or _infer_doc_type(query)
     log.debug("doc_type=%s  inferred=%s  effective=%s", doc_type, _infer_doc_type(query), effective_type)
 

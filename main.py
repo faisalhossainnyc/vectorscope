@@ -71,7 +71,8 @@ def cmd_ingest(rebuild: bool = False):
     print("STEP 1: Ingesting MITRE ATT&CK data")
     print("=" * 60)
     from scripts.ingest_attack import main as ingest_attack
-    ingest_attack()
+    if not ingest_attack():
+        print("[!] ATT&CK ingest failed — index will be built without ATT&CK data.")
 
     print("\n" + "=" * 60)
     print("STEP 2: Ingesting CVE data from NVD")

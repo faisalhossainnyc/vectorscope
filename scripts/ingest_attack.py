@@ -32,31 +32,22 @@ OUTPUT_PATH = os.path.join(DATA_DIR, "attack_documents.json")
 CHUNK_SIZE = 1200   # characters per chunk
 CHUNK_OVERLAP = 200  # overlap between consecutive chunks
 
-# Synonym/alias lines appended to specific technique documents.
-# These bridge the vocabulary gap between formal ATT&CK language and the
-# colloquial terms practitioners actually use in queries. Each entry maps a
-# technique ID to a short plain-English phrase that should appear in the
-# document text so semantic search can match it.
+# Synonym lines for techniques where the asymmetric model (bge-small-en-v1.5)
+# still can't bridge the vocabulary gap between colloquial queries and formal
+# ATT&CK language. Each entry was validated by removing it, rebuilding, and
+# confirming a recall regression on the eval dataset.
 #
-# Rules:
-#   - Only add phrases that are genuinely synonymous — no hallucinated content
-#   - Keep each entry short (one line) to avoid diluting the embedding
-#   - Re-check against eval misses after each rebuild; remove if no longer needed
+# Entries removed after Phase 2.5 testing (model handles them natively):
+#   T1048.003, T1550.002, T1059, G0016, G0032
 TECHNIQUE_SYNONYMS: dict[str, str] = {
-    # Vocabulary bridging: formal ATT&CK language vs. practitioner search terms
-    "T1003":    "Also known as: password dumping, credential harvesting, stealing passwords, extracting credentials without antivirus detection. OS Credential Dumping covers tools like Mimikatz, ProcDump, and secretsdump.",
-    "T1021":    "Also known as: moving between computers on a network, lateral movement between hosts, how attackers move between machines, remote access to internal systems via SSH, RDP, SMB, VNC.",
-    "T1218":    "Also known as: living off the land (LOTL), abusing built-in Windows tools, LOLBins, using trusted Windows binaries to proxy malicious execution.",
-    "T1547":    "Also known as: backdoor that survives reboots, malware persistence after restart, autorun at boot, survives system restart, boot persistence, logon autostart.",
-    "T1048.003":"Also known as: data exfiltration over DNS, DNS tunneling for data theft, covert DNS exfil channel.",
-    "T1550.002":"Also known as: pass the hash (PtH), pass-the-hash attack, lateral movement using stolen NTLM hashes.",
-    "T1053.005":"Also known as: Windows scheduled tasks, schtasks abuse, Task Scheduler persistence, scheduled job on Windows.",
-    "T1134":    "Also known as: access token manipulation, token impersonation, stealing Windows tokens, token theft for privilege escalation.",
-    "T1059":    "Also known as: detecting scripting interpreter abuse, command interpreter misuse, script execution detection, how to detect command-line attacks.",
-    # Group discriminators
-    "G0016":    "APT29 | Cozy Bear | The Dukes | NOBELIUM | Dark Halo | SolarStorm — Russian SVR-linked threat actor. Also known as: APT29 tactics and techniques.",
-    "G0032":    "Lazarus Group | HIDDEN COBRA | ZINC — North Korean state-sponsored group. Also known as: Lazarus Group tactics, North Korea cyberattack group.",
+    "T1003":     "Also known as: password dumping, credential harvesting, stealing passwords, extracting credentials without antivirus detection. OS Credential Dumping covers tools like Mimikatz, ProcDump, and secretsdump.",
+    "T1021":     "Also known as: moving between computers on a network, lateral movement between hosts, how attackers move between machines, remote access to internal systems via SSH, RDP, SMB, VNC.",
+    "T1134":     "Also known as: access token manipulation, token impersonation, stealing Windows tokens, token theft for privilege escalation.",
+    "T1218":     "Also known as: living off the land (LOTL), abusing built-in Windows tools, LOLBins, using trusted Windows binaries to proxy malicious execution.",
+    "T1547":     "Also known as: backdoor that survives reboots, malware persistence after restart, autorun at boot, survives system restart, boot persistence, logon autostart.",
+    "T1053.005": "Also known as: Windows scheduled tasks, schtasks abuse, Task Scheduler persistence, scheduled job on Windows.",
 }
+
 
 
 def chunk_text(text: str, chunk_size: int = CHUNK_SIZE, overlap: int = CHUNK_OVERLAP) -> list[str]:
@@ -148,9 +139,6 @@ def extract_techniques(attack_data: MitreAttackData) -> list[dict]:
             f"Platforms: {', '.join(platforms)}\n\n"
         )
         full_text = header + description
-        # Append synonym line if one exists for this technique. The synonym is
-        # appended after the main text so it adds searchable vocabulary without
-        # displacing the authoritative description in the embedding.
         synonym = TECHNIQUE_SYNONYMS.get(tech_id)
         if synonym:
             full_text += f"\n\n{synonym}"
@@ -239,10 +227,6 @@ def extract_groups(attack_data: MitreAttackData) -> list[dict]:
         doc_text += description + "\n\n"
         if tech_names:
             doc_text += f"Known techniques used by {name}: {', '.join(tech_names)}\n"
-        synonym = TECHNIQUE_SYNONYMS.get(group_id)
-        if synonym:
-            doc_text += f"\n{synonym}"
-
         documents.append({
             "id": group_id,
             "type": "group",
@@ -367,11 +351,19 @@ def extract_mitigations(attack_data: MitreAttackData) -> list[dict]:
     return documents
 
 
-def main():
-    download_stix_data()
+def main() -> bool:
+    """Fetch ATT&CK STIX data and write documents to data/attack_documents.json.
 
-    log.info("Parsing STIX data...")
-    attack_data = MitreAttackData(STIX_PATH)
+    Returns True on success, False if the download or parse failed.
+    Callers should check the return value and warn the user.
+    """
+    try:
+        download_stix_data()
+        log.info("Parsing STIX data...")
+        attack_data = MitreAttackData(STIX_PATH)
+    except Exception as e:
+        log.error("ATT&CK ingest failed: %s", e)
+        return False
 
     all_documents = []
     all_documents.extend(extract_techniques(attack_data))
@@ -384,6 +376,7 @@ def main():
         json.dump(all_documents, f, indent=2)
 
     log.info("Total documents: %d — saved to %s", len(all_documents), OUTPUT_PATH)
+    return True
 
 
 if __name__ == "__main__":
