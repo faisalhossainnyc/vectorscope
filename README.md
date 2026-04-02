@@ -111,8 +111,10 @@ Current scores (Phase 2 final): recall@1 **69.0%**, recall@3 **79.3%**, recall@5
 │   ├── eval.py                  # Retrieval eval harness (recall@k scoring)
 │   └── eval_dataset.py          # Fixed 29-query evaluation dataset
 ├── src/
+│   ├── api.py                   # FastAPI layer — /search, /ask, /fetch, /stats endpoints
 │   ├── embedder.py              # ChromaDB indexing pipeline (cached per process)
-│   └── query_engine.py          # Hybrid retrieval + LLM synthesis
+│   ├── query_engine.py          # Hybrid retrieval + LLM synthesis
+│   └── repl.py                  # Interactive REPL mode
 ├── docs/
 │   ├── eval_baseline.md         # Phase 1 baseline scores + weak area analysis
 │   └── eval_results_*.json      # Timestamped eval run outputs
@@ -121,7 +123,7 @@ Current scores (Phase 2 final): recall@1 **69.0%**, recall@3 **79.3%**, recall@5
 
 ## Tech Stack
 
-Python, ChromaDB, sentence-transformers (`BAAI/bge-small-en-v1.5`), Ollama / Gemini / Claude / OpenAI
+Python, FastAPI, uvicorn, ChromaDB, sentence-transformers (`BAAI/bge-small-en-v1.5`), Ollama / Gemini / Claude / OpenAI
 
 ## Troubleshooting
 
@@ -141,8 +143,8 @@ Harmless warning from a minor version mismatch in sentence-transformers. Has no 
 
 Phases 0–2 are complete. The pipeline now achieves recall@1 **69.0%** with hybrid retrieval, overlapping chunking, asymmetric embeddings (`bge-small-en-v1.5`), and three data sources.
 
-Currently in **Phase 3 — Python API Layer (FastAPI)**, building the HTTP endpoints that the frontend will call.
+Currently in **Phase 3 — Python API Layer (FastAPI)**. The API layer is built; remaining work is tests and smoke testing before the phase closes.
 
-Upcoming: FastAPI layer, React + TypeScript frontend, and portfolio polish.
+**Alpha 1.0** = Phases 0–3 complete (CLI + API, no frontend). **Beta 1.0** = React frontend + portfolio polish.
 
 See [ROADMAP.md](ROADMAP.md) for the full plan with exit conditions.

@@ -1,8 +1,17 @@
 # Project Roadmap — Threat Intelligence RAG
-_Last updated: 2026-04-02 (Phase 2.5 complete)_
+_Last updated: 2026-04-02 (Alpha 1.0 — Phase 3 in progress)_
 
 ## Vision
 A personal threat intelligence study tool — and portfolio project — that lets you query MITRE ATT&CK, CVE data, and related sources in natural language, powered by a hybrid RAG pipeline. The goal is a tool that genuinely works well for learning, and a codebase that demonstrates real engineering judgment to anyone reading it.
+
+---
+
+---
+
+## Release Milestones
+
+- **Alpha 1.0** 🔜 — Phases 0–3 complete. Pipeline works end-to-end. API layer exposes all functionality over HTTP. Requires technical setup; CLI/API usage only. No frontend.
+- **Beta 1.0** — Phases 4–5 complete. React frontend, portfolio polish, public GitHub release. A non-technical person can open the browser and use it.
 
 ---
 
@@ -48,6 +57,8 @@ Full ingest → embed → retrieve → synthesize pipeline. Hybrid retrieval, fo
 
 ## Upcoming Phases
 
+_Phases 4–5 below form the Beta 1.0 milestone._
+
 ### Phase 4 — React + TypeScript Frontend
 
 _Comes after the API is stable. Building a UI on a moving API creates two broken things._
@@ -92,3 +103,5 @@ _The final push that turns a working project into something memorable._
 | LLM response streaming (CLI) | CLI streaming (`"stream": True` + token-by-token print) is nice-to-have but the real payoff is the SSE endpoint in Phase 3. Do it there first, backport to CLI if desired. |
 | MLX backend for Apple Silicon | MLX-based inference is ~20-40% faster than Ollama on M-series Macs. Would add as a fifth backend option (not a replacement). Deferred because streaming solves the perceived-speed problem more effectively, and MLX narrows the audience to Mac-only. Revisit after Phase 5 if local speed still matters. |
 | Performance benchmark tests | Automated timing assertions on `retrieve()` (e.g., <500ms unfiltered). Useful for catching regressions, but needs a stable pipeline first. Phase 5 polish. |
+| Single-token query improvement | Bare keywords ("PowerShell", "Log4j") return poor results — type inference doesn't fire without enough query context. Confirmed low priority (rare use case). Candidate for Phase 5 eval dataset expansion. |
+| SSE streaming for all LLM backends | Option C: stream Gemini/Claude/OpenAI responses token-by-token. Deferred because API backends respond fast enough that streaming adds no real value now. Revisit in Phase 5 if latency becomes noticeable. |
