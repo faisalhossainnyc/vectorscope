@@ -3,6 +3,8 @@ Threat Intelligence RAG — CLI Interface
 
 Usage:
     python main.py ingest                          # Download and index ATT&CK + CVE data
+    python main.py ingest --rebuild                # Force full re-index (drop existing index first)
+    python main.py chat                            # Start interactive REPL session
     python main.py search "query"                  # Search without LLM synthesis
     python main.py search "query" --type technique # Filter by type (technique/group/software/cve/mitigation)
     python main.py ask "query"                     # Full RAG with LLM answer
@@ -48,9 +50,23 @@ logging.basicConfig(level=logging.DEBUG, handlers=[_file_handler, _console_handl
 for _noisy_logger in ("huggingface_hub", "sentence_transformers", "httpx"):
     logging.getLogger(_noisy_logger).setLevel(logging.ERROR)
 
+from src.query_engine import VALID_TYPES
 
-def cmd_ingest():
-    """Run all ingestion scripts and build the index."""
+
+def cmd_chat():
+    """Start the interactive REPL session."""
+    from src.repl import run
+    run()
+
+
+def cmd_ingest(rebuild: bool = False):
+    """Run all ingestion scripts and build the index.
+
+    Args:
+        rebuild: If True, drop the existing index and re-index everything from
+                 scratch. Required after chunking or embedding model changes.
+                 If False (default), only new documents are added.
+    """
     print("=" * 60)
     print("STEP 1: Ingesting MITRE ATT&CK data")
     print("=" * 60)
@@ -61,13 +77,28 @@ def cmd_ingest():
     print("STEP 2: Ingesting CVE data from NVD")
     print("=" * 60)
     from scripts.ingest_cve import main as ingest_cve
-    ingest_cve()
+    if not ingest_cve():
+        print("[!] CVE ingest failed — index will be built without CVE data.")
 
     print("\n" + "=" * 60)
-    print("STEP 3: Building vector index")
+    print("STEP 3: Ingesting CISA KEV catalog")
     print("=" * 60)
-    from src.embedder import rebuild_index
-    rebuild_index()
+    from scripts.ingest_kev import main as ingest_kev
+    if not ingest_kev():
+        print("[!] KEV ingest failed — index will be built without KEV data.")
+
+    print("\n" + "=" * 60)
+    if rebuild:
+        print("STEP 4: Rebuilding vector index from scratch")
+    else:
+        print("STEP 4: Updating vector index (incremental)")
+    print("=" * 60)
+    if rebuild:
+        from src.embedder import rebuild_index
+        rebuild_index()
+    else:
+        from src.embedder import update_index
+        update_index()
 
     print("\n[+] Ingestion complete! You can now run queries.")
 
@@ -97,18 +128,15 @@ def cmd_stats():
     from src.embedder import get_collection
 
     collection = get_collection()
-    count = collection.count()
+    total = collection.count()
 
-    # Get type breakdown
-    results = collection.get(include=["metadatas"])
-    type_counts = {}
-    for meta in results["metadatas"]:
-        doc_type = meta.get("type", "unknown")
-        type_counts[doc_type] = type_counts.get(doc_type, 0) + 1
-
-    print(f"Index: {count} total documents\n")
-    for dtype, dcount in sorted(type_counts.items()):
-        print(f"  {dtype:12s} {dcount:>6,}")
+    # Count per type using targeted where-filter queries — avoids loading all
+    # document metadata into memory, which becomes expensive as the index grows.
+    print(f"Index: {total:,} total documents\n")
+    for dtype in sorted(VALID_TYPES):
+        n = collection.count(where={"type": dtype})
+        if n > 0:
+            print(f"  {dtype:12s} {n:>6,}")
 
 
 def _parse_args(argv: list[str]) -> tuple[list[str], str | None]:
@@ -119,6 +147,9 @@ def _parse_args(argv: list[str]) -> tuple[list[str], str | None]:
     while i < len(argv):
         if argv[i] == "--type" and i + 1 < len(argv):
             doc_type = argv[i + 1]
+            if doc_type not in VALID_TYPES:
+                print(f"[!] Unknown type '{doc_type}'. Valid types: {', '.join(sorted(VALID_TYPES))}")
+                sys.exit(1)
             i += 2
         else:
             positional.append(argv[i])
@@ -152,7 +183,10 @@ def main():
     rest, doc_type = _parse_args(sys.argv[2:])
 
     if command == "ingest":
-        cmd_ingest()
+        rebuild = "--rebuild" in sys.argv[2:]
+        cmd_ingest(rebuild=rebuild)
+    elif command == "chat":
+        cmd_chat()
     elif command == "search":
         if not rest:
             print("Usage: python main.py search \"your query here\"")
