@@ -1,5 +1,5 @@
 """
-Retrieval Evaluation Dataset — Threat Intelligence RAG
+Retrieval Evaluation Dataset — Vectorscope
 
 Each entry defines a query and the expected document IDs that should appear
 in the top-k results. The eval harness scores recall@k against this set.

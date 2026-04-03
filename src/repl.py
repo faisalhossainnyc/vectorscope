@@ -1,5 +1,5 @@
 """
-Interactive REPL for the Threat Intelligence RAG pipeline.
+Interactive REPL for the Vectorscope pipeline.
 
 Keeps ChromaDB and the embedding model loaded in memory across queries,
 so each command is fast after the initial startup.
@@ -227,13 +227,13 @@ def run() -> None:
     doc_type: str | None = None
     last_result: dict | None = None  # tracks the most recent /ask or /search result
 
-    print("\nThreat Intelligence RAG  |  type /help for commands\n")
+    print("\nVectorscope  |  type /help for commands\n")
 
     while True:
         # Build the prompt prefix to show active filter
         filter_label = f" [{doc_type}]" if doc_type else ""
         try:
-            raw = input(f"rag{filter_label}> ").strip()
+            raw = input(f"vscope{filter_label}> ").strip()
         except (EOFError, KeyboardInterrupt):
             print("\nBye.")
             break

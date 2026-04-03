@@ -1,5 +1,5 @@
 """
-Retrieval Evaluation — Threat Intelligence RAG
+Retrieval Evaluation — Vectorscope
 
 Scores the retrieval pipeline against a fixed dataset using recall@k.
 

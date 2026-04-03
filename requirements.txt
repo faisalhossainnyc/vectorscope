@@ -2,6 +2,3 @@ mitreattack-python
 chromadb
 sentence-transformers
 requests
-httpx
-fastapi
-uvicorn[standard]

@@ -1,6 +1,6 @@
-# Threat Intelligence RAG
+# Vectorscope
 
-A study tool for cybersecurity learners that lets you query MITRE ATT&CK techniques, CVE descriptions, and threat actor profiles in natural language. Built with a RAG (Retrieval-Augmented Generation) pipeline — it retrieves relevant threat intelligence documents and synthesizes clear, sourced answers.
+A study/research tool for cybersecurity that lets you query MITRE ATT&CK techniques, CVE descriptions, and threat actor profiles in natural language. Built with a RAG (Retrieval-Augmented Generation) pipeline, it retrieves relevant threat intelligence documents and synthesizes clear, sourced answers.
 
 Instead of ctrl+F-ing through the ATT&CK framework or scrolling through NVD listings, ask questions like:
 
@@ -22,8 +22,8 @@ Instead of ctrl+F-ing through the ATT&CK framework or scrolling through NVD list
 
 ```bash
 # Clone and install
-git clone https://github.com/YOUR_USERNAME/threat-intelligence-rag.git
-cd threat-intelligence-rag
+git clone https://github.com/faisalhossainnyc/vectorscope.git
+cd vectorscope
 pip install -r requirements.txt
 
 # Download data and build the vector index (takes a few minutes)
@@ -84,7 +84,7 @@ If Ollama isn't running and no API keys are set, `search` still works — only `
 
 ## Evaluating Retrieval Quality
 
-The project includes a retrieval evaluation harness — a fixed set of 29 queries with known expected document IDs, scored with recall@k.
+The project includes a retrieval evaluation harness, a fixed set of 29 queries with known expected document IDs, scored with recall@k.
 
 ```bash
 # Run the full eval (recall@1, @3, @5 with per-query breakdown)
@@ -111,7 +111,6 @@ Current scores (Phase 2 final): recall@1 **69.0%**, recall@3 **79.3%**, recall@5
 │   ├── eval.py                  # Retrieval eval harness (recall@k scoring)
 │   └── eval_dataset.py          # Fixed 29-query evaluation dataset
 ├── src/
-│   ├── api.py                   # FastAPI layer — /search, /ask, /fetch, /stats endpoints
 │   ├── embedder.py              # ChromaDB indexing pipeline (cached per process)
 │   ├── query_engine.py          # Hybrid retrieval + LLM synthesis
 │   └── repl.py                  # Interactive REPL mode
@@ -123,12 +122,9 @@ Current scores (Phase 2 final): recall@1 **69.0%**, recall@3 **79.3%**, recall@5
 
 ## Tech Stack
 
-Python, FastAPI, uvicorn, httpx, ChromaDB, sentence-transformers (`BAAI/bge-small-en-v1.5`), Ollama / Gemini / Claude / OpenAI
+Python, ChromaDB, sentence-transformers (`BAAI/bge-small-en-v1.5`), Ollama / Gemini / Claude / OpenAI
 
 ## Troubleshooting
-
-**`make eval` exits with code 1**
-Expected when recall@1 < 50% — it's a CI signal, not a crash. The scores still print correctly.
 
 **NVD API 404 error during ingest**
 NVD rejects date ranges over ~120 days in a single request. The incremental CVE updater is planned for a future phase. For now, your existing CVE data in the index is still queryable.
@@ -139,12 +135,3 @@ Harmless warning from a minor version mismatch in sentence-transformers. Has no 
 **Ollama not available**
 `search` and `fetch` work without any LLM. Only `ask` needs a backend. Run `ollama pull llama3.2` or export one of the API key env vars listed in the LLM Backends section.
 
-## Roadmap
-
-Phases 0–3 are complete (**Alpha 1.0**). The pipeline achieves recall@1 **69.0%** with hybrid retrieval, overlapping chunking, asymmetric embeddings (`bge-small-en-v1.5`), and three data sources. The FastAPI layer exposes all functionality over HTTP with SSE streaming for Ollama.
-
-Next up: **Phase 4 — Core Types & Abstractions**, followed by Phase 5 (Retrieval & LLM Extraction) and Phase 6 (Service Layer & Rewire) — the three-phase architectural refactor that enables the multi-frontend model.
-
-**Alpha 2.0** = service layer + MCP server (Phases 4–7). **Beta 1.0** = React frontend + portfolio polish (Phases 8–9).
-
-See [ROADMAP.md](ROADMAP.md) for the full plan with exit conditions.

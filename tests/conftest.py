@@ -1,5 +1,5 @@
 """
-Pytest configuration for the Threat Intelligence RAG test suite.
+Pytest configuration for the Vectorscope test suite.
 
 Stubs out heavy optional dependencies (chromadb, sentence_transformers,
 requests) so unit tests that don't touch the DB or network can run without

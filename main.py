@@ -1,5 +1,5 @@
 """
-Threat Intelligence RAG — CLI Interface
+Vectorscope — CLI Interface
 
 Usage:
     python main.py ingest                          # Download and index ATT&CK + CVE data
