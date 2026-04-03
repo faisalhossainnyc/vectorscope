@@ -123,7 +123,7 @@ Current scores (Phase 2 final): recall@1 **69.0%**, recall@3 **79.3%**, recall@5
 
 ## Tech Stack
 
-Python, FastAPI, uvicorn, ChromaDB, sentence-transformers (`BAAI/bge-small-en-v1.5`), Ollama / Gemini / Claude / OpenAI
+Python, FastAPI, uvicorn, httpx, ChromaDB, sentence-transformers (`BAAI/bge-small-en-v1.5`), Ollama / Gemini / Claude / OpenAI
 
 ## Troubleshooting
 
@@ -131,7 +131,7 @@ Python, FastAPI, uvicorn, ChromaDB, sentence-transformers (`BAAI/bge-small-en-v1
 Expected when recall@1 < 50% — it's a CI signal, not a crash. The scores still print correctly.
 
 **NVD API 404 error during ingest**
-NVD rejects date ranges over ~120 days in a single request. The full fix is the incremental CVE updater planned for Phase 2. For now, your existing CVE data in the index is still queryable.
+NVD rejects date ranges over ~120 days in a single request. The incremental CVE updater is planned for a future phase. For now, your existing CVE data in the index is still queryable.
 
 **`BertModel LOAD REPORT — UNEXPECTED key`**
 Harmless warning from a minor version mismatch in sentence-transformers. Has no effect on embedding quality.
@@ -141,10 +141,10 @@ Harmless warning from a minor version mismatch in sentence-transformers. Has no 
 
 ## Roadmap
 
-Phases 0–2 are complete. The pipeline now achieves recall@1 **69.0%** with hybrid retrieval, overlapping chunking, asymmetric embeddings (`bge-small-en-v1.5`), and three data sources.
+Phases 0–3 are complete (**Alpha 1.0**). The pipeline achieves recall@1 **69.0%** with hybrid retrieval, overlapping chunking, asymmetric embeddings (`bge-small-en-v1.5`), and three data sources. The FastAPI layer exposes all functionality over HTTP with SSE streaming for Ollama.
 
-Currently in **Phase 3 — Python API Layer (FastAPI)**. The API layer is built; remaining work is tests and smoke testing before the phase closes.
+Next up: **Phase 4 — Service Layer Extraction** (the architectural refactor that enables the multi-frontend model).
 
-**Alpha 1.0** = Phases 0–3 complete (CLI + API, no frontend). **Beta 1.0** = React frontend + portfolio polish.
+**Alpha 2.0** = service layer + MCP server. **Beta 1.0** = React frontend + portfolio polish.
 
 See [ROADMAP.md](ROADMAP.md) for the full plan with exit conditions.

@@ -22,7 +22,7 @@ import logging
 import os
 from typing import AsyncGenerator
 
-import requests as http_requests
+import httpx
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel
@@ -134,34 +134,36 @@ def _doc_to_search_result(doc: dict) -> SearchResult:
 async def _stream_ollama(prompt: str) -> AsyncGenerator[str, None]:
     """Stream an Ollama response token by token as SSE events.
 
-    Each yielded string is a complete SSE message. The stream ends with a
-    [DONE] event so the client knows when to close the connection.
+    Uses httpx.AsyncClient so the event loop is never blocked — multiple
+    SSE clients can stream concurrently. Each yielded string is a complete
+    SSE message. The stream ends with a [DONE] event so the client knows
+    when to close the connection.
     """
     try:
-        with http_requests.post(
-            "http://localhost:11434/api/generate",
-            json={
-                "model": "llama3.2",
-                "prompt": prompt,
-                "stream": True,
-                "options": {"temperature": 0.3},
-            },
-            stream=True,
-            timeout=120,
-        ) as resp:
-            resp.raise_for_status()
-            for raw_line in resp.iter_lines():
-                if not raw_line:
-                    continue
-                try:
-                    chunk = json.loads(raw_line)
-                except json.JSONDecodeError:
-                    continue
-                token = chunk.get("response", "")
-                if token:
-                    yield f"data: {json.dumps({'token': token})}\n\n"
-                if chunk.get("done"):
-                    break
+        async with httpx.AsyncClient(timeout=httpx.Timeout(120.0)) as http:
+            async with http.stream(
+                "POST",
+                "http://localhost:11434/api/generate",
+                json={
+                    "model": "llama3.2",
+                    "prompt": prompt,
+                    "stream": True,
+                    "options": {"temperature": 0.3},
+                },
+            ) as resp:
+                resp.raise_for_status()
+                async for raw_line in resp.aiter_lines():
+                    if not raw_line:
+                        continue
+                    try:
+                        chunk = json.loads(raw_line)
+                    except json.JSONDecodeError:
+                        continue
+                    token = chunk.get("response", "")
+                    if token:
+                        yield f"data: {json.dumps({'token': token})}\n\n"
+                    if chunk.get("done"):
+                        break
     except Exception as e:
         yield f"data: {json.dumps({'error': str(e)})}\n\n"
     finally:

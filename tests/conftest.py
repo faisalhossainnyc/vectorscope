@@ -35,7 +35,8 @@ def _make_stub(name: str) -> types.ModuleType:
 # Only stub if the real packages are not installed — this way the stubs don't
 # shadow real packages when running in the full production environment.
 for _pkg in ("chromadb", "chromadb.utils", "chromadb.utils.embedding_functions",
-             "sentence_transformers"):
+             "sentence_transformers",
+             "mitreattack", "mitreattack.stix20"):
     if _pkg not in sys.modules:
         try:
             __import__(_pkg)
