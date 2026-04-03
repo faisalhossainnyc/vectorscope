@@ -143,8 +143,8 @@ Harmless warning from a minor version mismatch in sentence-transformers. Has no 
 
 Phases 0–3 are complete (**Alpha 1.0**). The pipeline achieves recall@1 **69.0%** with hybrid retrieval, overlapping chunking, asymmetric embeddings (`bge-small-en-v1.5`), and three data sources. The FastAPI layer exposes all functionality over HTTP with SSE streaming for Ollama.
 
-Next up: **Phase 4 — Service Layer Extraction** (the architectural refactor that enables the multi-frontend model).
+Next up: **Phase 4 — Core Types & Abstractions**, followed by Phase 5 (Retrieval & LLM Extraction) and Phase 6 (Service Layer & Rewire) — the three-phase architectural refactor that enables the multi-frontend model.
 
-**Alpha 2.0** = service layer + MCP server. **Beta 1.0** = React frontend + portfolio polish.
+**Alpha 2.0** = service layer + MCP server (Phases 4–7). **Beta 1.0** = React frontend + portfolio polish (Phases 8–9).
 
 See [ROADMAP.md](ROADMAP.md) for the full plan with exit conditions.

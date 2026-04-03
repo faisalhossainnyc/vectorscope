@@ -121,6 +121,6 @@ Phases 0–3 are complete. Current configuration:
 - API: FastAPI with four endpoints (`/search`, `/ask`, `/fetch/{id}`, `/stats`), SSE streaming for Ollama
 - Two frontends: CLI + HTTP API (both call the same retrieval/synthesis functions)
 
-**Next: Phase 4 — Service Layer Extraction**
+**Next: Phases 4–6 — Service Layer Extraction**
 
-The big refactor. Extract a `ThreatIntelService` that all frontends call through, separate LLM backends into their own module, and create a `VectorStore` protocol to decouple from ChromaDB. This is what makes the planned multi-frontend architecture (CLI, API, MCP server) sustainable. See [ROADMAP.md](ROADMAP.md) for the full plan.
+The big refactor, split across three phases: core types and abstractions (Phase 4), retrieval and LLM extraction (Phase 5), service layer assembly and frontend rewire (Phase 6). The end state is a `ThreatIntelService` that all frontends call through, with LLM backends in their own module and a `VectorStore` protocol decoupling from ChromaDB. This is what makes the planned multi-frontend architecture (CLI, API, MCP server) sustainable. See [ROADMAP.md](ROADMAP.md) for the full plan.

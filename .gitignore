@@ -55,3 +55,7 @@ env/
 data/
 logs/
 docs/eval_results_*.json
+
+# ── Generated reports ──────────────────────────────────────────────────────
+STANDUP_*.md
+????-??-??.md
