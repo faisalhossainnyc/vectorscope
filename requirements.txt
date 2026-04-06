@@ -1,0 +1,4 @@
+mitreattack-python
+chromadb
+sentence-transformers
+requests
